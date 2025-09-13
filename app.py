@@ -68,14 +68,22 @@ def main():
     
     # Call to Action buttons
     st.markdown("## Quick Actions")
-    col1, col2, col3 = st.columns([1, 1, 2])
+    col1, col2, col3, col4 = st.columns([1, 1, 1, 1])
     
     with col1:
-        if st.button("🗺️ Track Live Buses", use_container_width=True):
-            st.switch_page("pages/3_Dashboard.py")
+        if st.button("🎫 Book Tickets", use_container_width=True, key="main_booking"):
+            st.switch_page("pages/6_Book_Tickets.py")
     
     with col2:
-        if st.button("📊 View Analytics", use_container_width=True):
+        if st.button("🎟️ My Bookings", use_container_width=True, key="main_my_bookings"):
+            st.switch_page("pages/8_My_Bookings.py")
+    
+    with col3:
+        if st.button("🗺️ Track Live Buses", use_container_width=True, key="main_dashboard"):
+            st.switch_page("pages/3_Dashboard.py")
+    
+    with col4:
+        if st.button("📊 View Analytics", use_container_width=True, key="main_analytics"):
             st.switch_page("pages/2_Features.py")
     
     # Quick overview
@@ -159,22 +167,30 @@ def main():
     st.markdown("---")
     st.markdown("## Explore More")
     
-    nav_col1, nav_col2, nav_col3, nav_col4 = st.columns(4)
+    nav_col1, nav_col2, nav_col3, nav_col4, nav_col5, nav_col6 = st.columns(6)
     
     with nav_col1:
-        if st.button("📖 About Us", use_container_width=True):
+        if st.button("📖 About Us", use_container_width=True, key="nav_about"):
             st.switch_page("pages/1_About.py")
     
     with nav_col2:
-        if st.button("⚡ Features", use_container_width=True):
+        if st.button("⚡ Features", use_container_width=True, key="nav_features"):
             st.switch_page("pages/2_Features.py")
     
     with nav_col3:
-        if st.button("🚀 Future Scope", use_container_width=True):
-            st.switch_page("pages/4_Future_Scope.py")
+        if st.button("🎫 Book Tickets", use_container_width=True, key="nav_booking"):
+            st.switch_page("pages/6_Book_Tickets.py")
     
     with nav_col4:
-        if st.button("📬 Contact", use_container_width=True):
+        if st.button("🎟️ My Bookings", use_container_width=True, key="nav_my_bookings"):
+            st.switch_page("pages/8_My_Bookings.py")
+    
+    with nav_col5:
+        if st.button("🚀 Future Scope", use_container_width=True, key="nav_future"):
+            st.switch_page("pages/4_Future_Scope.py")
+    
+    with nav_col6:
+        if st.button("📬 Contact", use_container_width=True, key="nav_contact"):
             st.switch_page("pages/5_Contact.py")
 
 if __name__ == "__main__":

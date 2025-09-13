@@ -617,6 +617,245 @@ class DatabaseManager:
             logger.error(f"Error getting bus stops: {e}")
             raise
     
+    # =============================================
+    # BOOKING MANAGEMENT OPERATIONS (Enhanced)
+    # =============================================
+    
+    def get_user_bookings(self, user_id: int, status: Optional[str] = None, 
+                         limit: int = 50, offset: int = 0) -> List[Dict]:
+        """Get all bookings for a user with detailed information"""
+        try:
+            with self.get_cursor() as cursor:
+                query = """
+                    SELECT 
+                        b.booking_id, b.booking_reference, b.quantity, b.total_amount,
+                        b.status, b.booking_date, b.passenger_details, b.special_requests,
+                        b.cancellation_reason, b.cancellation_date,
+                        br.route_name, br.route_code, br.total_distance_km,
+                        origin.stop_name as origin_stop, dest.stop_name as destination_stop,
+                        bs.departure_time, bs.arrival_time, bs.bus_number, bs.bus_type,
+                        ss.departure_date, ss.seat_number, ss.seat_class, ss.seat_price,
+                        p.payment_id, p.payment_reference, p.payment_method, 
+                        p.status as payment_status, p.amount as payment_amount,
+                        p.payment_date, p.payment_gateway,
+                        sa.passenger_name, sa.passenger_age, sa.passenger_gender,
+                        COUNT(*) OVER() as total_count
+                    FROM bookings b
+                    LEFT JOIN seat_assignments sa ON b.booking_id = sa.booking_id
+                    LEFT JOIN schedule_seats ss ON sa.schedule_seat_id = ss.schedule_seat_id
+                    LEFT JOIN bus_schedules bs ON ss.schedule_id = bs.schedule_id
+                    LEFT JOIN bus_routes br ON bs.route_id = br.route_id
+                    LEFT JOIN bus_stops origin ON br.origin_stop_id = origin.stop_id
+                    LEFT JOIN bus_stops dest ON br.destination_stop_id = dest.stop_id
+                    LEFT JOIN payments p ON b.booking_id = p.booking_id
+                    WHERE b.user_id = %s
+                """
+                
+                params = [user_id]
+                if status:
+                    query += " AND b.status = %s"
+                    params.append(status)
+                
+                query += " ORDER BY b.booking_date DESC LIMIT %s OFFSET %s"
+                params.extend([limit, offset])
+                
+                cursor.execute(query, params)
+                bookings = cursor.fetchall()
+                return [dict(booking) for booking in bookings]
+                
+        except Exception as e:
+            logger.error(f"Error getting user bookings: {e}")
+            raise
+    
+    def get_booking_details(self, booking_id: str, user_id: Optional[int] = None) -> Optional[Dict]:
+        """Get comprehensive booking details with all related information"""
+        try:
+            with self.get_cursor() as cursor:
+                query = """
+                    SELECT 
+                        b.*, br.route_name, br.route_code, br.total_distance_km,
+                        br.estimated_duration_minutes,
+                        origin.stop_name as origin_stop, origin.address as origin_address,
+                        dest.stop_name as destination_stop, dest.address as destination_address,
+                        bs.departure_time, bs.arrival_time, bs.bus_number, bs.bus_type,
+                        bs.driver_name, ss.departure_date,
+                        p.payment_id, p.payment_reference, p.payment_method, 
+                        p.status as payment_status, p.amount as payment_amount,
+                        p.payment_date, p.payment_gateway, p.gateway_transaction_id,
+                        -- Aggregated seat information
+                        array_agg(DISTINCT ss.seat_number ORDER BY ss.seat_number) as seat_numbers,
+                        array_agg(DISTINCT ss.seat_class ORDER BY ss.seat_number) as seat_classes,
+                        -- Passenger information
+                        array_agg(DISTINCT sa.passenger_name ORDER BY ss.seat_number) as passenger_names,
+                        array_agg(DISTINCT sa.passenger_age ORDER BY ss.seat_number) as passenger_ages,
+                        array_agg(DISTINCT sa.passenger_gender ORDER BY ss.seat_number) as passenger_genders
+                    FROM bookings b
+                    LEFT JOIN seat_assignments sa ON b.booking_id = sa.booking_id
+                    LEFT JOIN schedule_seats ss ON sa.schedule_seat_id = ss.schedule_seat_id
+                    LEFT JOIN bus_schedules bs ON ss.schedule_id = bs.schedule_id
+                    LEFT JOIN bus_routes br ON bs.route_id = br.route_id
+                    LEFT JOIN bus_stops origin ON br.origin_stop_id = origin.stop_id
+                    LEFT JOIN bus_stops dest ON br.destination_stop_id = dest.stop_id
+                    LEFT JOIN payments p ON b.booking_id = p.booking_id
+                    WHERE b.booking_id = %s
+                """
+                
+                params = [booking_id]
+                if user_id:
+                    query += " AND b.user_id = %s"
+                    params.append(user_id)
+                
+                query += " GROUP BY b.booking_id, br.route_id, origin.stop_id, dest.stop_id, bs.schedule_id, ss.departure_date, p.payment_id"
+                
+                cursor.execute(query, params)
+                booking = cursor.fetchone()
+                return dict(booking) if booking else None
+                
+        except Exception as e:
+            logger.error(f"Error getting booking details: {e}")
+            raise
+    
+    def search_user_bookings(self, user_id: int, search_term: str) -> List[Dict]:
+        """Search user bookings by reference, route, or date"""
+        try:
+            with self.get_cursor() as cursor:
+                cursor.execute("""
+                    SELECT DISTINCT
+                        b.booking_id, b.booking_reference, b.status, b.total_amount, b.booking_date,
+                        br.route_name, br.route_code,
+                        origin.stop_name as origin_stop, dest.stop_name as destination_stop,
+                        ss.departure_date, bs.departure_time, bs.bus_number
+                    FROM bookings b
+                    LEFT JOIN seat_assignments sa ON b.booking_id = sa.booking_id
+                    LEFT JOIN schedule_seats ss ON sa.schedule_seat_id = ss.schedule_seat_id
+                    LEFT JOIN bus_schedules bs ON ss.schedule_id = bs.schedule_id
+                    LEFT JOIN bus_routes br ON bs.route_id = br.route_id
+                    LEFT JOIN bus_stops origin ON br.origin_stop_id = origin.stop_id
+                    LEFT JOIN bus_stops dest ON br.destination_stop_id = dest.stop_id
+                    WHERE b.user_id = %s
+                        AND (
+                            b.booking_reference ILIKE %s
+                            OR br.route_name ILIKE %s
+                            OR br.route_code ILIKE %s
+                            OR origin.stop_name ILIKE %s
+                            OR dest.stop_name ILIKE %s
+                            OR bs.bus_number ILIKE %s
+                            OR ss.departure_date::text ILIKE %s
+                        )
+                    ORDER BY b.booking_date DESC
+                """, (user_id, f"%{search_term}%", f"%{search_term}%", f"%{search_term}%", 
+                     f"%{search_term}%", f"%{search_term}%", f"%{search_term}%", f"%{search_term}%"))
+                
+                bookings = cursor.fetchall()
+                return [dict(booking) for booking in bookings]
+                
+        except Exception as e:
+            logger.error(f"Error searching user bookings: {e}")
+            raise
+    
+    def can_cancel_booking(self, booking_id: str, user_id: int) -> Tuple[bool, str]:
+        """Check if a booking can be cancelled and return reason if not"""
+        try:
+            with self.get_cursor() as cursor:
+                cursor.execute("""
+                    SELECT b.status, ss.departure_date, bs.departure_time,
+                           EXTRACT(EPOCH FROM (
+                               ss.departure_date + bs.departure_time - CURRENT_TIMESTAMP
+                           )) / 3600 as hours_until_departure
+                    FROM bookings b
+                    LEFT JOIN seat_assignments sa ON b.booking_id = sa.booking_id
+                    LEFT JOIN schedule_seats ss ON sa.schedule_seat_id = ss.schedule_seat_id
+                    LEFT JOIN bus_schedules bs ON ss.schedule_id = bs.schedule_id
+                    WHERE b.booking_id = %s AND b.user_id = %s
+                    LIMIT 1
+                """, (booking_id, user_id))
+                
+                result = cursor.fetchone()
+                if not result:
+                    return False, "Booking not found"
+                
+                if result['status'] not in ['pending', 'confirmed']:
+                    return False, f"Cannot cancel booking with status: {result['status']}"
+                
+                hours_until = result['hours_until_departure'] or 0
+                if hours_until < 0:
+                    return False, "Cannot cancel booking for past journeys"
+                
+                return True, f"Can cancel - {hours_until:.1f} hours until departure"
+                
+        except Exception as e:
+            logger.error(f"Error checking cancellation eligibility: {e}")
+            return False, f"Error checking cancellation: {str(e)}"
+    
+    def calculate_refund_amount(self, booking_id: str) -> Tuple[Decimal, str]:
+        """Calculate refund amount based on cancellation timing"""
+        try:
+            with self.get_cursor() as cursor:
+                cursor.execute("""
+                    SELECT b.total_amount, ss.departure_date, bs.departure_time,
+                           EXTRACT(EPOCH FROM (
+                               ss.departure_date + bs.departure_time - CURRENT_TIMESTAMP
+                           )) / 3600 as hours_until_departure
+                    FROM bookings b
+                    LEFT JOIN seat_assignments sa ON b.booking_id = sa.booking_id
+                    LEFT JOIN schedule_seats ss ON sa.schedule_seat_id = ss.schedule_seat_id
+                    LEFT JOIN bus_schedules bs ON ss.schedule_id = bs.schedule_id
+                    WHERE b.booking_id = %s
+                    LIMIT 1
+                """, (booking_id,))
+                
+                result = cursor.fetchone()
+                if not result:
+                    return Decimal('0'), "Booking not found"
+                
+                total_amount = result['total_amount']
+                hours_until = result['hours_until_departure'] or 0
+                
+                if hours_until >= 24:
+                    # Full refund for cancellation 24+ hours before departure
+                    refund_amount = total_amount
+                    policy = "Full refund - cancelled 24+ hours before departure"
+                elif hours_until >= 4:
+                    # 50% refund for cancellation 4-24 hours before departure
+                    refund_amount = total_amount * Decimal('0.5')
+                    policy = "50% refund - cancelled 4-24 hours before departure"
+                else:
+                    # No refund for cancellation less than 4 hours before departure
+                    refund_amount = Decimal('0')
+                    policy = "No refund - cancelled less than 4 hours before departure"
+                
+                return refund_amount, policy
+                
+        except Exception as e:
+            logger.error(f"Error calculating refund: {e}")
+            return Decimal('0'), f"Error calculating refund: {str(e)}"
+    
+    def process_refund(self, booking_id: str, refund_amount: Decimal, 
+                      refund_reason: str) -> Dict:
+        """Process refund for cancelled booking"""
+        try:
+            with self.get_connection() as conn:
+                with self.get_cursor(conn) as cursor:
+                    # Create refund record
+                    cursor.execute("""
+                        INSERT INTO payments (
+                            booking_id, amount, payment_method, status, payment_gateway,
+                            gateway_transaction_id, refund_reason
+                        )
+                        VALUES (%s, %s, 'refund', 'completed', 'internal', %s, %s)
+                        RETURNING payment_id, payment_reference, payment_date
+                    """, (booking_id, -refund_amount, f"REFUND-{uuid.uuid4().hex[:8].upper()}", refund_reason))
+                    
+                    refund = cursor.fetchone()
+                    conn.commit()
+                    
+                    logger.info(f"Processed refund of ₹{refund_amount} for booking {booking_id}")
+                    return dict(refund)
+                    
+        except Exception as e:
+            logger.error(f"Error processing refund: {e}")
+            raise
+
     def health_check(self) -> Dict:
         """Perform database health check"""
         try:

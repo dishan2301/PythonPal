@@ -261,11 +261,8 @@ CREATE TABLE payments (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     
-    CHECK (refund_amount <= amount),
-    -- CRITICAL: Payment amount must match booking total
-    CONSTRAINT payment_amount_matches_booking CHECK (
-        amount = (SELECT total_amount FROM bookings WHERE booking_id = payments.booking_id)
-    )
+    CHECK (refund_amount <= amount)
+    -- Note: Payment amount validation will be handled in application logic
 );
 
 -- ============================================================================
