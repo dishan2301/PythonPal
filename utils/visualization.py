@@ -295,7 +295,11 @@ class BusVisualizationTools:
         
         # Forecast by route
         for route in df['route'].unique():
-            route_data = df[df['route'] == route].sort_values('datetime') if 'datetime' in df.columns else df[df['route'] == route]
+            route_subset = df[df['route'] == route]
+            try:
+                route_data = route_subset.sort_values(by='datetime')
+            except (KeyError, TypeError):
+                route_data = route_subset
             
             fig.add_trace(go.Scatter(
                 x=route_data['datetime'],
@@ -317,7 +321,11 @@ class BusVisualizationTools:
                 actual_df = actual_data
             
             for route in actual_df['route'].unique():
-                route_data = actual_df[actual_df['route'] == route].sort_values('datetime') if 'datetime' in actual_df.columns else actual_df[actual_df['route'] == route]
+                route_subset = actual_df[actual_df['route'] == route]
+                try:
+                    route_data = route_subset.sort_values(by='datetime')
+                except (KeyError, TypeError):
+                    route_data = route_subset
                 
                 fig.add_trace(go.Scatter(
                     x=route_data['datetime'],

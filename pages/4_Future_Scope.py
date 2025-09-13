@@ -108,7 +108,7 @@ def main():
             orientation='h',
             marker_color=colors[stat],
             text=f"{prog}%",
-            textposition="middle right" if prog > 20 else "outside",
+            textposition="inside" if prog > 20 else "outside",
             name=stat,
             showlegend=i == 0 or stat != status[i-1]
         ))
