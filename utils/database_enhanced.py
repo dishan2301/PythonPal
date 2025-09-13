@@ -190,8 +190,8 @@ class DatabaseManager:
                     JOIN bus_schedules bs ON ss.schedule_id = bs.schedule_id
                     JOIN bus_seat_map bsm ON bs.bus_type = bsm.bus_type AND ss.seat_number = bsm.seat_number
                     WHERE ss.schedule_id = %s 
-                        AND ss.departure_date = %s 
-                        AND ss.status = 'available'
+                        AND bs.departure_date = %s 
+                        AND ss.is_available = true
                     ORDER BY bsm.row_number, ss.seat_number
                 """, (schedule_id, departure_date))
                 
@@ -478,25 +478,21 @@ class DatabaseManager:
                         bs.arrival_time,
                         bs.bus_number, 
                         bs.bus_type,
-                        bs.driver_name,
                         bs.schedule_type, 
                         br.route_name, 
                         br.estimated_duration_minutes,
-                        COUNT(ss.schedule_seat_id) as total_seats,
-                        COUNT(CASE WHEN ss.status = 'available' THEN 1 END) as available_seats,
-                        COUNT(CASE WHEN ss.status = 'booked' THEN 1 END) as booked_seats,
+                        COUNT(ss.seat_id) as total_seats,
+                        COUNT(CASE WHEN ss.is_available = true THEN 1 END) as available_seats,
+                        COUNT(CASE WHEN ss.is_available = false THEN 1 END) as booked_seats,
                         MIN(ss.seat_price) as min_price,
                         MAX(ss.seat_price) as max_price
                     FROM bus_schedules bs
                     JOIN bus_routes br ON bs.route_id = br.route_id
-                    LEFT JOIN schedule_seats ss ON bs.schedule_id = ss.schedule_id 
-                        AND ss.departure_date = %s
+                    LEFT JOIN schedule_seats ss ON bs.schedule_id = ss.schedule_id
                     WHERE bs.route_id = %s AND bs.status = 'active'
-                        AND (bs.effective_to IS NULL OR bs.effective_to >= %s)
-                        AND bs.effective_from <= %s
                     GROUP BY bs.schedule_id, br.route_name, br.estimated_duration_minutes
                     ORDER BY bs.departure_time
-                """, (travel_date, route_id, travel_date, travel_date))
+                """, (route_id,))
                 
                 schedules = cursor.fetchall()
                 return [dict(schedule) for schedule in schedules]
@@ -523,11 +519,11 @@ class DatabaseManager:
                 cursor.execute("""
                     SELECT 
                         COUNT(*) as total_bookings,
-                        COUNT(CASE WHEN status = 'confirmed' THEN 1 END) as confirmed_bookings,
-                        COUNT(CASE WHEN status = 'cancelled' THEN 1 END) as cancelled_bookings,
-                        COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_bookings,
-                        COALESCE(SUM(CASE WHEN status = 'confirmed' THEN total_amount END), 0) as total_revenue,
-                        COALESCE(AVG(CASE WHEN status = 'confirmed' THEN total_amount END), 0) as avg_booking_value
+                        COUNT(CASE WHEN booking_status = 'confirmed' THEN 1 END) as confirmed_bookings,
+                        COUNT(CASE WHEN booking_status = 'cancelled' THEN 1 END) as cancelled_bookings,
+                        COUNT(CASE WHEN booking_status = 'pending' THEN 1 END) as pending_bookings,
+                        COALESCE(SUM(CASE WHEN booking_status = 'confirmed' THEN total_amount END), 0) as total_revenue,
+                        COALESCE(AVG(CASE WHEN booking_status = 'confirmed' THEN total_amount END), 0) as avg_booking_value
                     FROM bookings 
                     WHERE booking_date::date BETWEEN %s AND %s
                 """, (from_date, to_date))
@@ -548,8 +544,8 @@ class DatabaseManager:
                     FROM schedule_seats ss
                     LEFT JOIN seat_assignments sa ON ss.schedule_seat_id = sa.schedule_seat_id
                     LEFT JOIN bookings b ON sa.booking_id = b.booking_id 
-                        AND b.status = 'confirmed'
-                    WHERE ss.departure_date BETWEEN %s AND %s
+                        AND b.booking_status = 'confirmed'
+                    WHERE bs.departure_date BETWEEN %s AND %s
                 """, (from_date, to_date))
                 
                 seat_stats = cursor.fetchone()
@@ -575,7 +571,7 @@ class DatabaseManager:
                         UPDATE bookings 
                         SET status = 'cancelled', 
                             cancellation_reason = 'Payment timeout - seat lock expired'
-                        WHERE status = 'pending' 
+                        WHERE booking_status = 'pending' 
                             AND seat_lock_expires_at IS NOT NULL 
                             AND seat_lock_expires_at < CURRENT_TIMESTAMP
                         RETURNING booking_id
@@ -629,12 +625,12 @@ class DatabaseManager:
                 query = """
                     SELECT 
                         b.booking_id, b.booking_reference, b.quantity, b.total_amount,
-                        b.status, b.booking_date, b.passenger_details, b.special_requests,
+                        b.booking_status, b.booking_date, b.special_requests,
                         b.cancellation_reason, b.cancellation_date,
                         br.route_name, br.route_code, br.total_distance_km,
                         origin.stop_name as origin_stop, dest.stop_name as destination_stop,
                         bs.departure_time, bs.arrival_time, bs.bus_number, bs.bus_type,
-                        ss.departure_date, ss.seat_number, ss.seat_class, ss.seat_price,
+                        bs.departure_date, ss.seat_number, ss.seat_type, ss.seat_price,
                         p.payment_id, p.payment_reference, p.payment_method, 
                         p.status as payment_status, p.amount as payment_amount,
                         p.payment_date, p.payment_gateway,
@@ -653,7 +649,7 @@ class DatabaseManager:
                 
                 params = [user_id]
                 if status:
-                    query += " AND b.status = %s"
+                    query += " AND b.booking_status = %s"
                     params.append(status)
                 
                 query += " ORDER BY b.booking_date DESC LIMIT %s OFFSET %s"
@@ -678,7 +674,7 @@ class DatabaseManager:
                         origin.stop_name as origin_stop, origin.address as origin_address,
                         dest.stop_name as destination_stop, dest.address as destination_address,
                         bs.departure_time, bs.arrival_time, bs.bus_number, bs.bus_type,
-                        bs.driver_name, ss.departure_date,
+                        bs.bus_number, bs.departure_date,
                         p.payment_id, p.payment_reference, p.payment_method, 
                         p.status as payment_status, p.amount as payment_amount,
                         p.payment_date, p.payment_gateway, p.gateway_transaction_id,
@@ -705,7 +701,7 @@ class DatabaseManager:
                     query += " AND b.user_id = %s"
                     params.append(user_id)
                 
-                query += " GROUP BY b.booking_id, br.route_id, origin.stop_id, dest.stop_id, bs.schedule_id, ss.departure_date, p.payment_id"
+                query += " GROUP BY b.booking_id, br.route_id, origin.stop_id, dest.stop_id, bs.schedule_id, bs.departure_date, p.payment_id"
                 
                 cursor.execute(query, params)
                 booking = cursor.fetchone()
@@ -721,7 +717,7 @@ class DatabaseManager:
             with self.get_cursor() as cursor:
                 cursor.execute("""
                     SELECT DISTINCT
-                        b.booking_id, b.booking_reference, b.status, b.total_amount, b.booking_date,
+                        b.booking_id, b.booking_reference, b.booking_status, b.total_amount, b.booking_date,
                         br.route_name, br.route_code,
                         origin.stop_name as origin_stop, dest.stop_name as destination_stop,
                         ss.departure_date, bs.departure_time, bs.bus_number
@@ -758,7 +754,7 @@ class DatabaseManager:
         try:
             with self.get_cursor() as cursor:
                 cursor.execute("""
-                    SELECT b.status, ss.departure_date, bs.departure_time,
+                    SELECT b.booking_status, bs.departure_date, bs.departure_time,
                            EXTRACT(EPOCH FROM (
                                ss.departure_date + bs.departure_time - CURRENT_TIMESTAMP
                            )) / 3600 as hours_until_departure
@@ -864,7 +860,7 @@ class DatabaseManager:
                 cursor.execute("SELECT COUNT(*) FROM users")
                 user_count = cursor.fetchone()[0]
                 
-                cursor.execute("SELECT COUNT(*) FROM bookings WHERE status = 'pending'")
+                cursor.execute("SELECT COUNT(*) FROM bookings WHERE booking_status = 'pending'")
                 pending_bookings = cursor.fetchone()[0]
                 
                 return {
