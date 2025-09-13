@@ -1,0 +1,70 @@
+Perfect 🚀
+You already have the **Future Scope** section. Now let me give you a **full website content prompt** (Home → About → Features → Future Scope → Contact). You can directly copy-paste this into your website project and adjust formatting later.
+
+---
+
+# 🌍 Smart Bus Optimization System – Website Content
+
+### 🏠 Home / Landing Page
+
+**Headline:**
+“Making City Buses Smarter, Faster, and Passenger-Friendly”
+
+**Tagline:**
+Real-time scheduling • Reduced waiting time • Sustainable mobility
+
+**Call to Action (CTA):**
+🔹 *“Track Live Buses”* | 🔹 *“Explore Dashboard”*
+
+---
+
+### 📖 About Us
+
+Urban bus systems in Indian Tier-1 cities often run on static schedules that don’t adapt to real-world challenges like traffic, demand surges, or off-peak underutilization.
+
+Our **Smart Bus Optimization System** is designed to:
+✅ Stop bus bunching
+✅ Reduce empty/underutilized trips
+✅ Forecast passenger demand
+✅ Improve the overall passenger experience
+
+Built as a hackathon prototype, the system combines **historical data, real-time GPS updates, and demand prediction models** to create smarter, adaptive bus schedules.
+
+---
+
+### ⚡ Key Features
+
+1. **📊 Data-Driven Insights** – Uses ticket sales, passenger counts & GPS logs.
+2. **🚌 Real-Time Bus Tracking** – Simulated live updates with location & occupancy.
+3. **🛠 Problem Fixing** – Dynamic rescheduling to avoid bunching & empty trips.
+4. **🤖 Demand Prediction** – Simple ML/time-series forecasting for ridership.
+5. **📉 Before vs After View** – Compare original vs optimized schedules.
+6. **📍 Dashboard UI** – Interactive maps, charts & alerts.
+
+---
+
+### 🚀 Future Scope
+
+**AI-Powered Scheduling** – Advanced AI/ML for traffic, weather & demand.
+**Smart City Integration** – Connect with traffic lights & multimodal transport.
+**Mobile App for Passengers** – Live bus tracking, smart ticketing, seat info.
+**Dynamic Pricing & Incentives** – Flexible ticketing to balance passenger loads.
+**IoT & Sensors** – Occupancy detection, air quality & predictive maintenance.
+**Scalability** – Expandable across Tier-1 & Tier-2 cities in India.
+**Sustainability Goals** – Reduce fuel use, support EV adoption & cut emissions.
+
+---
+
+### 📬 Contact Us
+
+📍 *LJ University, Ahmedabad*
+📧 Email: [smartbus@ljuniversity.edu.in](mailto:smartbus@ljuniversity.edu.in)
+📞 Phone: +91-98765-43210
+
+Follow us on: 🌐 \[LinkedIn] | 🐦 \[Twitter] | 📱 \[Instagram]
+
+---
+
+👉 This is a **full prompt for your website content** – professional yet simple, hackathon-ready, and scalable.
+
+Do you want me to also prepare a **ready-to-use HTML page** (so you can just copy-paste into IntelliJ and run it)?
