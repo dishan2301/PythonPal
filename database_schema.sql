@@ -572,3 +572,5 @@ CREATE TABLE schema_version (
 
 INSERT INTO schema_version (version, description) VALUES 
 ('1.0.0', 'Initial comprehensive schema for ticket booking and payment system');
+
+streamlit run app.py --server.port 8501
