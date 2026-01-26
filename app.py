@@ -68,7 +68,7 @@ def main():
     
     # Call to Action buttons
     st.markdown("## Quick Actions")
-    col1, col2, col3, col4 = st.columns([1, 1, 1, 1])
+    col1, col2, col3, col4, col5 = st.columns([1, 1, 1, 1, 1])
     
     with col1:
         if st.button("🎫 Book Tickets", use_container_width=True, key="main_booking"):
@@ -85,6 +85,10 @@ def main():
     with col4:
         if st.button("📊 View Analytics", use_container_width=True, key="main_analytics"):
             st.switch_page("pages/2_Features.py")
+    
+    with col5:
+        if st.button("🔍 Website Explorer", use_container_width=True, key="main_explorer"):
+            st.switch_page("pages/9_Website_Explorer.py")
     
     # Quick overview
     st.markdown("## System Overview")
@@ -167,7 +171,7 @@ def main():
     st.markdown("---")
     st.markdown("## Explore More")
     
-    nav_col1, nav_col2, nav_col3, nav_col4, nav_col5, nav_col6 = st.columns(6)
+    nav_col1, nav_col2, nav_col3, nav_col4, nav_col5, nav_col6, nav_col7 = st.columns(7)
     
     with nav_col1:
         if st.button("📖 About Us", use_container_width=True, key="nav_about"):
@@ -190,6 +194,10 @@ def main():
             st.switch_page("pages/4_Future_Scope.py")
     
     with nav_col6:
+        if st.button("🔍 Website Explorer", use_container_width=True, key="nav_explorer"):
+            st.switch_page("pages/9_Website_Explorer.py")
+    
+    with nav_col7:
         if st.button("📬 Contact", use_container_width=True, key="nav_contact"):
             st.switch_page("pages/5_Contact.py")
 
